@@ -1,0 +1,52 @@
+{
+  "_doc": [
+    "BCCST config — Bois Club Custom Services Tracker",
+    "Copy this file to ~/.config/bccst/config.json (BCCST does this for you on first launch).",
+    "Edit it freely; BCCST watches it and reloads on save.",
+    "Each service supports the following fields:",
+    "  id              required, unique key (no spaces)",
+    "  name            display name in the menu",
+    "  emoji           optional decoration",
+    "  launchdLabel    optional, e.g. 'com.foo.bar' (checked via launchctl list)",
+    "  host            default '127.0.0.1' — interface for tcp probe",
+    "  port            optional, used for tcp probe and 'Open http://host:port'",
+    "  healthCheck     { type: 'auto' | 'launchd' | 'tcp' | 'http' | 'none',",
+    "                    url: 'http://...',  expectStatus: 200, timeoutSeconds: 3 }",
+    "  workingDirectory  shown as 'Reveal working dir' in submenu",
+    "  configFiles     [paths]  shown as 'Open …' entries",
+    "  logPaths        [paths]  shown as 'Tail log …' entries (opens Terminal)",
+    "  description     one-liner shown in submenu",
+    "Probe resolution when type='auto': http if url set, else tcp if port set, else launchd.",
+    "",
+    "Notifications: when a service transitions to down/failed, BCCST POSTs to pushcutUrl.",
+    "Get your URL from the Pushcut iOS app — Notifications → (your notification) → URL."
+  ],
+  "pollIntervalSeconds": 10,
+  "menuBarTitle": "BCCST",
+  "showOverallDot": true,
+  "notifications": {
+    "enabled": false,
+    "pushcutUrl": "https://api.pushcut.io/<YOUR_TOKEN>/notifications/<NOTIFICATION_NAME>",
+    "notifyOnRecovery": false,
+    "minSecondsBetween": 60,
+    "downTitle": "Service Down",
+    "recoveryTitle": "Service Recovered"
+  },
+  "services": [
+    {
+      "id": "example-service",
+      "name": "Example Service",
+      "emoji": "🚀",
+      "launchdLabel": "com.example.service",
+      "host": "127.0.0.1",
+      "port": 8080,
+      "healthCheck": { "type": "auto", "timeoutSeconds": 2 },
+      "workingDirectory": "~/code/example-service",
+      "logPaths": [
+        "~/Library/Logs/example-service/out.log",
+        "~/Library/Logs/example-service/err.log"
+      ],
+      "description": "Replace me — see README for the full field reference"
+    }
+  ]
+}

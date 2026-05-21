@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+Package.resolved
+dist/
+BCCST.app/
+*.xcodeproj/
+.DS_Store
+
+# Personal seed config — never commit; user secrets (Pushcut tokens etc.) live here.
+# Distribute config.example.json instead; BCCST seeds ~/.config/bccst/config.json from it.
+config.json

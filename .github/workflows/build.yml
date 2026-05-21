@@ -1,0 +1,94 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:    # also allow manual triggering from the Actions tab
+
+permissions:
+  contents: write       # needed to create releases + upload artifacts
+
+concurrency:
+  # Don't pile up parallel builds on the runner if you push twice quickly;
+  # cancel the older one.
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show build environment
+        run: |
+          echo "runner:     $RUNNER_NAME"
+          echo "workspace:  $GITHUB_WORKSPACE"
+          sw_vers
+          swift --version | head -1
+
+      - name: Build BCCST.app
+        run: ./Scripts/build.sh
+
+      - name: Package artifacts
+        id: package
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          # .app is a directory — ditto preserves codesign + xattrs and produces
+          # a clean .zip that re-extracts as a proper launchable bundle.
+          ditto -c -k --sequesterRsrc --keepParent \
+            dist/BCCST.app \
+            artifacts/BCCST.app.zip
+
+          # Ship the example config so users have a clean starting point if they
+          # want to seed ~/.config/bccst/config.json themselves before first launch.
+          cp config.example.json artifacts/config.example.json
+
+          # Version = ISO date + short SHA so multiple commits in a day don't collide.
+          VERSION="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          echo "--- built artifacts ---"
+          ls -lh artifacts/
+
+      - name: Write release notes
+        run: |
+          set -euo pipefail
+          {
+            echo "Automated build from commit \`${GITHUB_SHA}\`."
+            echo ""
+            echo "## Install"
+            echo ""
+            echo "1. Download \`BCCST.app.zip\` below and unzip it."
+            echo "2. Drag \`BCCST.app\` to \`/Applications\`."
+            echo "   First launch: right-click → **Open** to get past Gatekeeper (ad-hoc signed)."
+            echo "3. On first launch BCCST seeds \`~/.config/bccst/config.json\` from the bundled"
+            echo "   example. Edit that file to add your launchd labels, ports, and (optionally)"
+            echo "   a Pushcut webhook for down-alerts. BCCST file-watches it — no restart needed."
+            echo "4. (Optional) Add BCCST to **System Settings → General → Login Items** so it"
+            echo "   starts at sign-in."
+            echo ""
+            echo "## Commit"
+            echo '```'
+            git log -1 --pretty=%B
+            echo '```'
+          } > release-notes.md
+          echo "--- release notes ---"
+          cat release-notes.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v${{ steps.package.outputs.version }}"
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes-file release-notes.md \
+            artifacts/BCCST.app.zip \
+            artifacts/config.example.json
